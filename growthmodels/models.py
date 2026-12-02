@@ -155,9 +155,19 @@ def estimate_nb_k(y: np.ndarray, fitted: np.ndarray) -> float:
     return float(np.clip(denom / excess, 1.0, 1e3))
 
 
+LEVEL_ANCHOR = True  # rescale projections so the fit passes through the last observation
+
+
 def bootstrap_forecast(model: str, y: np.ndarray, steps: int, error: str,
-                       n_boot: int, rng: np.random.Generator, c0: float) -> np.ndarray | None:
-    """Return an (n_boot, steps) array of simulated future weekly incidence."""
+                       n_boot: int, rng: np.random.Generator, c0: float,
+                       anchor: bool | None = None) -> np.ndarray | None:
+    """Return an (n_boot, steps) array of simulated future weekly incidence.
+
+    If `anchor` is true, each projected trajectory is multiplied by the ratio
+    of the last observed value to the last fitted value (bounded to [0.5, 2]),
+    so that forecasts start from the most recent observed level.
+    """
+    anchor = LEVEL_ANCHOR if anchor is None else anchor
     base = fit_model(model, y, c0)
     if not base.success:
         return None
@@ -172,6 +182,8 @@ def bootstrap_forecast(model: str, y: np.ndarray, steps: int, error: str,
         mu = project(model, f.params, len(y), steps, c0)
         if not np.all(np.isfinite(mu)):
             continue
+        if anchor and f.fitted_inc[-1] > 0:
+            mu = mu * float(np.clip(y[-1] / f.fitted_inc[-1], 0.5, 2.0))
         sims.append(simulate_obs(mu, error, rng, sigma=sigma, nb_k=nb_k))
     if len(sims) < max(10, n_boot // 4):
         return None

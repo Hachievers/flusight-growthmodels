@@ -22,7 +22,7 @@ def main() -> None:
     ap.add_argument("--reference-date", help="Saturday after submission (YYYY-MM-DD)")
     ap.add_argument("--out", default=f"model-output/{TEAM}-{MODEL}")
     ap.add_argument("--window", type=int, default=10)
-    ap.add_argument("--error", default="negbin", choices=["normal", "poisson", "negbin"])
+    ap.add_argument("--error", default="normal", choices=["normal", "poisson", "negbin"])
     ap.add_argument("--n-boot", type=int, default=60)
     ap.add_argument("--locations", nargs="*")
     a = ap.parse_args()
@@ -35,7 +35,8 @@ def main() -> None:
     os.makedirs(a.out, exist_ok=True)
     path = os.path.join(a.out, f"{ref.isoformat()}-{TEAM}-{MODEL}.csv")
     sub.to_csv(path, index=False)
-    log.to_csv(os.path.join(a.out, f"{ref.isoformat()}-run-log.csv"), index=False)
+    os.makedirs("logs", exist_ok=True)  # keep logs OUT of model-output (the hub accepts only forecast files)
+    log.to_csv(os.path.join("logs", f"{ref.isoformat()}-{MODEL}-run-log.csv"), index=False)
     print(f"wrote {path}: {len(sub)} rows, {sub.location.nunique()} locations, {time.time()-t0:.0f}s")
     print(log.models.value_counts().to_string())
 

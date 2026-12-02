@@ -45,11 +45,17 @@ def location_samples(y: np.ndarray, steps: int, error: str, n_boot: int,
             used.append(m)
     if not pieces:
         return baseline_samples(y, steps, n_boot * 3, rng), ["baseline"]
-    return np.vstack(pieces), used
+    ens = np.vstack(pieces)
+    # v1.1: pool the growth-model ensemble 50/50 with a flat log-scale baseline.
+    # Retrospective evaluation (2025-26 season) showed the growth models alone
+    # fail near the epidemic peak; the hybrid kept accuracy near the baseline
+    # overall and improved interval coverage.
+    base = baseline_samples(y, steps, len(ens), rng)
+    return np.vstack([ens, base]), used + ["baseline"]
 
 
 def build_submission(target_csv: str, reference_date: dt.date, window: int = 10,
-                     error: str = "negbin", n_boot: int = 60, seed: int = 20261202,
+                     error: str = "normal", n_boot: int = 60, seed: int = 20261202,
                      locations: list[str] | None = None, season_start: str = "2026-08-01") -> tuple[pd.DataFrame, pd.DataFrame]:
     df = pd.read_csv(target_csv, dtype={"location": str}, parse_dates=["date"])
     df = df.dropna(subset=["value"])
